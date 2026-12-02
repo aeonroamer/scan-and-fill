@@ -1,16 +1,30 @@
 use std::path::PathBuf;
 
-use windows::Win32::Foundation::{CloseHandle, HWND};
+use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, WPARAM};
 use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetActiveWindow, ReleaseCapture};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, GetWindowThreadProcessId, InternalGetWindowText,
+    GetForegroundWindow, GetWindowThreadProcessId, InternalGetWindowText, PostMessageW,
+    WM_SYSCOMMAND,
 };
 use windows::core::PWSTR;
 
 const PATH_CAPACITY: usize = 1024;
 const TITLE_CAPACITY: usize = 512;
+const SC_DRAGMOVE: usize = 0xF012;
+
+pub fn drag_window() {
+    unsafe {
+        let hwnd = GetActiveWindow();
+        if hwnd.is_invalid() {
+            return;
+        }
+        let _ = ReleaseCapture();
+        let _ = PostMessageW(Some(hwnd), WM_SYSCOMMAND, WPARAM(SC_DRAGMOVE), LPARAM(0));
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WindowInfo {

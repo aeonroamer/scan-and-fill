@@ -12,6 +12,7 @@ const VERSION: &str = concat!("v", env!("CARGO_PKG_VERSION"));
 
 const SIDEBAR_W: f32 = 232.0;
 const HEADER_H: f32 = 56.0;
+const PAGE_MIN_H: f32 = 560.0;
 
 const BILL_ROUTES: [Route; 2] = [Route::SingleBill, Route::BulkBill];
 
@@ -176,8 +177,15 @@ impl Render for DashboardScreen {
                     .min_h_0()
                     .flex()
                     .flex_col()
-                    .child(page)
-                    .overflow_x_scrollbar(),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h(px(PAGE_MIN_H))
+                            .flex()
+                            .flex_col()
+                            .child(page),
+                    )
+                    .overflow_scrollbar(),
             );
 
         let content = div()

@@ -5,10 +5,14 @@ use crate::{
     screens::{DashboardScreen, SplashEvent, SplashScreen},
     state::{AppSettings, Database, Io, Screen},
 };
+use gpui_kit::component::TitleBar;
 use gpui_kit::{
-    App, AppContext, Bounds, Context, Entity, IntoElement, Render, SharedString, TitlebarOptions,
-    Window, WindowBounds, WindowOptions, px, size,
+    App, AppContext, Bounds, Context, Entity, FontWeight, InteractiveElement, IntoElement,
+    MouseButton, ParentElement, Render, SharedString, Styled, TitlebarOptions, Window,
+    WindowBounds, WindowOptions, div, px, size,
 };
+
+const APP_NAME: &str = "Scan & Fill";
 
 const SPLASH_MIN: Duration = Duration::from_secs(3);
 const BOOT_FAILED: &str = "Something went wrong. Try again.";
@@ -51,9 +55,10 @@ impl ScanFill {
             window_bounds: Some(win_size),
             window_min_size: Some(size(px(min_w), px(min_h))),
             titlebar: Some(TitlebarOptions {
-                title: Some(SharedString::new("Scan & Fill")),
-                ..Default::default()
+                title: Some(SharedString::new(APP_NAME)),
+                ..TitleBar::title_bar_options()
             }),
+            app_owns_titlebar_drag: true,
             ..Default::default()
         }
     }
@@ -146,11 +151,38 @@ impl ScanFill {
 }
 
 impl Render for ScanFill {
-    fn render(
-        &mut self,
-        _window: &mut Window,
-        _cx: &mut gpui_kit::prelude::Context<Self>,
-    ) -> impl IntoElement {
-        self.screen.element()
+    fn render(&mut self, _window: &mut Window, _cx_self: &mut Context<Self>) -> impl IntoElement {
+        let title = TitleBar::new().child(
+            div()
+                .flex_1()
+                .h_full()
+                .flex()
+                .items_center()
+                .text_size(px(13.))
+                .font_weight(FontWeight::MEDIUM)
+                .child(APP_NAME)
+                .on_mouse_down(MouseButton::Left, |event, window, cx| {
+                    cx.stop_propagation();
+                    if event.click_count >= 2 {
+                        window.zoom_window();
+                    } else {
+                        win_ops::drag_window();
+                    }
+                }),
+        );
+
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(title)
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .child(self.screen.element()),
+            )
     }
 }
