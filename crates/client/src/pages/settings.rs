@@ -12,9 +12,11 @@ use gpui_kit::{
 };
 use shared::{Software, SoftwareKind, Trigger};
 
-use super::ui::{card, pick_row, picker_card};
+use std::path::PathBuf;
+
+use super::ui::{avatar, card, pick_row, picker_card};
 use crate::database::{CONTACT_LEN, Settings};
-use crate::state::{AppSettings, Theme};
+use crate::state::{Account, AppSettings, Theme};
 
 const MAX_DELAY_MS: u32 = 1000;
 const DELAY_DIGITS: usize = 4;
@@ -81,6 +83,7 @@ impl SettingsPage {
                     }
                 }),
                 cx_self.observe_global::<AppSettings>(|_: &mut Self, cx_self| cx_self.notify()),
+                cx_self.observe_global::<Account>(|_, cx_self| cx_self.notify()),
             ];
 
             Self {
@@ -135,6 +138,43 @@ fn setting(
         .child(div().flex_none().child(control))
 }
 
+fn account_row(name: &str, email: Option<&str>, picture: Option<PathBuf>, theme: &Theme) -> Div {
+    div()
+        .px(px(20.))
+        .py(px(16.))
+        .flex()
+        .items_center()
+        .gap(px(14.))
+        .child(avatar(name, picture, 40., theme))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(
+                    div()
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(theme.text_main)
+                        .child(name.to_string()),
+                )
+                .child(
+                    div()
+                        .text_size(px(13.))
+                        .text_color(theme.text_muted)
+                        .child(email.unwrap_or("Logics Account").to_string()),
+                ),
+        )
+        .child(
+            Button::new("settings-sign-out")
+                .label("Sign out")
+                .outline()
+                .on_click(|_, _, cx| Account::sign_out(cx)),
+        )
+}
+
 fn group(title: &'static str, rows: Vec<Div>, theme: &Theme) -> Div {
     let border = theme.border_subtle;
     div()
@@ -159,6 +199,8 @@ fn group(title: &'static str, rows: Vec<Div>, theme: &Theme) -> Div {
 impl Render for SettingsPage {
     fn render(&mut self, _window: &mut Window, cx_self: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx_self.global::<Theme>();
+        let account = Account::profile(cx_self)
+            .map(|profile| account_row(&profile.name, profile.email.as_deref(), Account::picture(cx_self), &theme));
         let settings: Settings = AppSettings::get(cx_self).clone();
 
         let contact_text = self.contact.read(cx_self).value();
@@ -253,6 +295,7 @@ impl Render for SettingsPage {
             .flex()
             .flex_col()
             .gap(px(28.))
+            .when_some(account, |el, row| el.child(group("Logics Account", vec![row], &theme)))
             .child(group(
                 "Typing",
                 vec![

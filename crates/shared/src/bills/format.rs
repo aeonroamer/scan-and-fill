@@ -6,9 +6,15 @@ use gpui_shared_string::SharedString;
 use super::Bill;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LateAmount {
+    Total(Range<usize>),
+    Added(Range<usize>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LateRule {
     pub after: Range<usize>,
-    pub amount: Option<Range<usize>>,
+    pub amount: LateAmount,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -85,11 +91,11 @@ impl BillFormat {
             late: vec![
                 LateRule {
                     after: 43..49,
-                    amount: Some(35..43),
+                    amount: LateAmount::Total(35..43),
                 },
                 LateRule {
                     after: 19..25,
-                    amount: Some(50..58),
+                    amount: LateAmount::Total(50..58),
                 },
             ],
         }
@@ -106,7 +112,7 @@ impl BillFormat {
             date_format: "%d%m%y".into(),
             late: vec![LateRule {
                 after: 26..32,
-                amount: None,
+                amount: LateAmount::Added(42..48),
             }],
         }
     }
@@ -131,10 +137,12 @@ impl BillFormat {
             .find(|(_, date)| *date < today)
             .map(|(rule, _)| rule);
 
-        let amount_range = late
-            .and_then(|rule| rule.amount.as_ref())
-            .unwrap_or(&self.amount);
-        let amount = raw.get(amount_range.clone())?.parse().ok()?;
+        let read = |range: &Range<usize>| raw.get(range.clone())?.parse::<u32>().ok();
+        let amount = match late.map(|rule| &rule.amount) {
+            None => read(&self.amount)?,
+            Some(LateAmount::Total(range)) => read(range)?,
+            Some(LateAmount::Added(range)) => read(&self.amount)?.checked_add(read(range)?)?,
+        };
 
         Some(Bill {
             format: self.id.clone(),
@@ -240,7 +248,7 @@ mod tests {
         assert!(!on_time.late_fee);
 
         let late = format.parse(code, date(2026, 12, 3)).unwrap();
-        assert_eq!(late.amount, 1340);
+        assert_eq!(late.amount, 1470);
         assert!(late.late_fee);
 
         assert_eq!(Bill::parse(code, date(2026, 12, 1)).unwrap().format, "gas");

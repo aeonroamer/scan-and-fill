@@ -10,7 +10,7 @@
 
     <Product
         Id='*'
-        Name='Scan &amp; Fill'
+        Name='Scan&amp;Fill'
         UpgradeCode='79C49943-A1D2-46DE-AA04-1DE68735CF23'
         Manufacturer='Aeon Logics'
         Language='1033'
@@ -19,7 +19,7 @@
 
         <Package Id='*'
             Keywords='Installer'
-            Description='Scan &amp; Fill: scan bill barcodes and type them into payment software'
+            Description='Scan&amp;Fill: scan bill barcodes and type them into payment software'
             Manufacturer='Aeon Logics'
             InstallerVersion='450'
             Languages='1033'
@@ -34,12 +34,12 @@
             DowngradeErrorMessage='A newer version of [ProductName] is already installed. Setup will now exit.'/>
 
         <Media Id='1' Cabinet='media1.cab' EmbedCab='yes' DiskPrompt='CD-ROM #1'/>
-        <Property Id='DiskPrompt' Value='Scan &amp; Fill Installation'/>
+        <Property Id='DiskPrompt' Value='Scan&amp;Fill Installation'/>
 
         <Directory Id='TARGETDIR' Name='SourceDir'>
             <Directory Id='$(var.PlatformProgramFilesFolder)' Name='PFiles'>
                 <Directory Id='CompanyFolder' Name='Aeon Logics'>
-                    <Directory Id='APPLICATIONFOLDER' Name='Scan &amp; Fill'>
+                    <Directory Id='APPLICATIONFOLDER' Name='Scan&amp;Fill'>
                         <Component Id='binary0' Guid='*'>
                             <File
                                 Id='exe0'
@@ -59,20 +59,20 @@
             <Shortcut
                 Id='StartMenuShortcut'
                 Directory='ProgramMenuFolder'
-                Name='Scan &amp; Fill'
+                Name='Scan&amp;Fill'
                 Description='Scan bills and type them into payment software'
                 Target='[APPLICATIONFOLDER]scanfill.exe'
                 WorkingDirectory='APPLICATIONFOLDER'/>
             <Shortcut
                 Id='DesktopShortcut'
                 Directory='DesktopFolder'
-                Name='Scan &amp; Fill'
+                Name='Scan&amp;Fill'
                 Description='Scan bills and type them into payment software'
                 Target='[APPLICATIONFOLDER]scanfill.exe'
                 WorkingDirectory='APPLICATIONFOLDER'/>
             <RegistryValue
                 Root='HKLM'
-                Key='Software\Aeon Logics\Scan &amp; Fill'
+                Key='Software\Aeon Logics\Scan&amp;Fill'
                 Name='installed'
                 Type='integer'
                 Value='1'
@@ -81,7 +81,7 @@
 
         <Feature
             Id='Application'
-            Title='Scan &amp; Fill'
+            Title='Scan&amp;Fill'
             Level='1'
             ConfigurableDirectory='APPLICATIONFOLDER'
             AllowAdvertise='no'

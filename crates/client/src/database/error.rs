@@ -10,4 +10,6 @@ pub enum DbError {
     Store(#[from] redb::Error),
     #[error("stored data is unreadable: {0}")]
     Data(#[from] serde_json::Error),
+    #[error("couldn't protect the sign-in on this computer")]
+    Seal,
 }

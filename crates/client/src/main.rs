@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod account;
 mod database;
 mod logging;
 mod pages;
@@ -12,7 +13,7 @@ use gpui_kit::{AppContext, assets::Assets, base::Root};
 use scan_fill::ScanFill;
 
 const INSTANCE_LOCK: &str = "Local\\AeonLogics.ScanFill";
-const WINDOW_TITLE: &str = "Scan & Fill";
+const WINDOW_TITLE: &str = "Scan&Fill";
 
 fn main() {
     let Some(_instance) = win_ops::SingleInstance::acquire(INSTANCE_LOCK) else {
@@ -21,7 +22,7 @@ fn main() {
     };
     let _log_guard = logging::init();
     logging::install_panic_hook();
-    tracing::info!("starting Scan & Fill {}", env!("CARGO_PKG_VERSION"));
+    tracing::info!("starting Scan&Fill {}", env!("CARGO_PKG_VERSION"));
 
     gpui_kit::application().with_assets(Assets).run(|cx| {
         gpui_kit::init(cx);

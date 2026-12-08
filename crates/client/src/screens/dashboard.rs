@@ -1,5 +1,8 @@
+use std::path::PathBuf;
+
+use crate::pages::ui::{avatar, role_label};
 use crate::pages::{BulkBillsPage, SettingsPage, SingleBillPage};
-use crate::state::{Route, RunState, Theme, alpha};
+use crate::state::{Account, Route, RunState, Theme, alpha};
 use gpui_kit::component::{Icon, Sizable, scroll::ScrollableElement};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
@@ -7,7 +10,7 @@ use gpui_kit::{
     ParentElement, Render, Stateful, StatefulInteractiveElement, Styled, Window, div, px,
 };
 
-const APP_NAME: &str = "Scan & Fill";
+const APP_NAME: &str = "Scan&Fill";
 const VERSION: &str = concat!("v", env!("CARGO_PKG_VERSION"));
 
 const SIDEBAR_W: f32 = 232.0;
@@ -28,6 +31,9 @@ impl DashboardScreen {
         cx.new(|cx_self| {
             cx_self
                 .observe_global::<RunState>(|_, cx_self| cx_self.notify())
+                .detach();
+            cx_self
+                .observe_global::<Account>(|_, cx_self| cx_self.notify())
                 .detach();
             Self {
             route: Route::SingleBill,
@@ -78,6 +84,86 @@ impl DashboardScreen {
     }
 }
 
+impl DashboardScreen {
+    fn account_card(
+        &self,
+        name: &str,
+        email: Option<&str>,
+        role: Option<&'static str>,
+        picture: Option<PathBuf>,
+        theme: &Theme,
+        cx_self: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let locked = RunState::is_running(cx_self);
+        let hover_bg = theme.bg_hover;
+
+        let name_line = div()
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .min_w_0()
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(13.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(theme.text_main)
+                    .child(name.to_string()),
+            )
+            .when_some(role, |el, role| {
+                el.child(
+                    div()
+                        .flex_none()
+                        .px(px(6.))
+                        .py(px(1.))
+                        .rounded_full()
+                        .bg(theme.accent_subtle)
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(theme.accent)
+                        .child(role),
+                )
+            });
+
+        div()
+            .id("sidebar-account")
+            .mb(px(10.))
+            .p(px(10.))
+            .flex()
+            .items_center()
+            .gap(px(10.))
+            .rounded(px(10.))
+            .border_1()
+            .border_color(theme.border_subtle)
+            .bg(theme.bg_app)
+            .when(!locked, |el| el.cursor_pointer().hover(move |s| s.bg(hover_bg)))
+            .child(avatar(name, picture, 34., theme))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .gap(px(1.))
+                    .child(name_line)
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(12.))
+                            .text_color(theme.text_muted)
+                            .child(email.unwrap_or("Logics Account").to_string()),
+                    ),
+            )
+            .on_click(cx_self.listener(|this, _, _, cx_self| {
+                if !RunState::is_running(cx_self) {
+                    this.route = Route::Settings;
+                    cx_self.notify();
+                }
+            }))
+    }
+}
+
 impl Render for DashboardScreen {
     fn render(&mut self, _window: &mut Window, cx_self: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx_self.global::<Theme>();
@@ -116,10 +202,23 @@ impl Render for DashboardScreen {
                     .map(|route| self.nav_item(route, &theme, cx_self)),
             );
 
+        let picture = Account::picture(cx_self);
+        let account = Account::profile(cx_self).cloned().map(|profile| {
+            self.account_card(
+                &profile.name,
+                profile.email.as_deref(),
+                role_label(&profile.role),
+                picture,
+                &theme,
+                cx_self,
+            )
+        });
+
         let footer = div()
             .flex()
             .flex_col()
             .gap(px(2.))
+            .when_some(account, |el, card| el.child(card))
             .child(self.nav_item(Route::Settings, &theme, cx_self))
             .child(
                 div()
@@ -165,6 +264,8 @@ impl Render for DashboardScreen {
             Route::Settings => self.settings.clone().into_any_element(),
         };
 
+        let grows = self.route == Route::Settings;
+
         let body = div()
             .flex_1()
             .min_h_0()
@@ -179,13 +280,13 @@ impl Render for DashboardScreen {
                     .flex_col()
                     .child(
                         div()
-                            .flex_1()
-                            .min_h(px(PAGE_MIN_H))
+                            .when(grows, |el| el.flex_none())
+                            .when(!grows, |el| el.flex_1().min_h(px(PAGE_MIN_H)))
                             .flex()
                             .flex_col()
                             .child(page),
                     )
-                    .overflow_scrollbar(),
+                    .overflow_y_scrollbar(),
             );
 
         let content = div()

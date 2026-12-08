@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="crates/client/assets/icon-1024.png" width="96" alt="Scan & Fill icon">
+  <img src="crates/client/assets/icon-1024.png" width="96" alt="Scan&Fill icon">
 </p>
 
-<h1 align="center">Scan & Fill</h1>
+<h1 align="center">Scan&Fill</h1>
 
 <p align="center">
   Scan a utility bill barcode. The payment form fills itself.<br>
@@ -21,7 +21,7 @@
 
 Retail shops in Pakistan collect utility bill payments through portals such as NADRA's **e-Sahulat**. For every bill, the operator types a 14-digit reference number, tabs through the form, enters a contact number and confirms. On a busy day that is hundreds of bills, typed by hand, with typos that cost real money.
 
-Every bill already carries a barcode with the reference, the amount, the due dates and the late-payment amounts. Scan & Fill reads that barcode and types the form for the operator.
+Every bill already carries a barcode with the reference, the amount, the due dates and the late-payment amounts. Scan&Fill reads that barcode and types the form for the operator.
 
 ## Features
 
@@ -33,6 +33,7 @@ Every bill already carries a barcode with the reference, the amount, the due dat
 - **Scanner vs keyboard:** keystrokes are timed, so a barcode scanner burst is told apart from a person typing. Human typing passes through untouched.
 - **Focus-aware:** keys are only captured while the selected portal window is in the foreground. Everywhere else the keyboard behaves normally.
 - **Sessions saved locally:** bulk sessions, paid status, a cursor, amount edits and renames are stored in a crash-safe local database file and survive restarts. Everything works offline.
+- **Logics Account sign-in:** sign in once through the browser (OAuth with PKCE and a loopback redirect, via the `logics-sso` crate). The token is encrypted with Windows DPAPI; after that the app works offline and keeps the saved account when the server is unreachable.
 - **Production details:** single instance, crash reporting to a log file, database recovery, a soft sound on unrecognised scans, and a WiX `.msi` installer.
 
 ## Architecture

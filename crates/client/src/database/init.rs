@@ -9,8 +9,12 @@ use super::{Db, DbError};
 const FOLDER: &str = if cfg!(debug_assertions) { "store-dev" } else { "store" };
 const FILE: &str = "scanfill.redb";
 
+pub fn data_dir() -> Option<PathBuf> {
+    ProjectDirs::from("dev", "AeonLogics", "ScanFill").map(|dirs| dirs.data_local_dir().to_path_buf())
+}
+
 fn db_path() -> Option<PathBuf> {
-    ProjectDirs::from("dev", "AeonLogics", "ScanFill").map(|dirs| dirs.data_local_dir().join(FOLDER))
+    data_dir().map(|dir| dir.join(FOLDER))
 }
 
 pub async fn open() -> Result<Db, DbError> {

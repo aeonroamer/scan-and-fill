@@ -7,9 +7,9 @@ use tracing_subscriber::{EnvFilter, fmt, prelude::*};
 
 const DEFAULT_FILTER: &str = "warn,scanfill=info,shared=info";
 const KEEP_DAYS: usize = 14;
-const CRASH_TITLE: &str = "Scan & Fill crashed";
+const CRASH_TITLE: &str = "Scan&Fill crashed";
 const CRASH_TEXT: &str =
-    "Something went wrong and Scan & Fill has to close. Please open it again.\n\nThe details were saved to the log file.";
+    "Something went wrong and Scan&Fill has to close. Please open it again.\n\nThe details were saved to the log file.";
 
 pub fn install_panic_hook() {
     let default_hook = std::panic::take_hook();

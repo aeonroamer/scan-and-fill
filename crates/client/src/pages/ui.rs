@@ -6,6 +6,7 @@ use gpui_kit::component::{
     menu::{DropdownMenu, PopupMenuItem},
 };
 use gpui_kit::prelude::FluentBuilder;
+use gpui_kit::StyledImage;
 use gpui_kit::{
     App, ClickEvent, Div, FontWeight, InteractiveElement, ParentElement, SharedString, Stateful,
     StatefulInteractiveElement, Styled, Window, div, px,
@@ -155,4 +156,41 @@ pub(crate) fn rupees(amount: u32) -> String {
         out.push(ch);
     }
     format!("Rs. {out}")
+}
+
+pub(crate) fn avatar(name: &str, picture: Option<std::path::PathBuf>, size: f32, theme: &Theme) -> Div {
+    let initial = name.chars().next().unwrap_or('?').to_uppercase().to_string();
+    div()
+        .relative()
+        .size(px(size))
+        .flex_none()
+        .rounded_full()
+        .overflow_hidden()
+        .flex()
+        .items_center()
+        .justify_center()
+        .bg(theme.accent)
+        .text_size(px(size * 0.42))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(theme.text_on_accent)
+        .child(initial)
+        .when_some(picture, |el, path| {
+            el.child(
+                gpui_kit::img(path)
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full()
+                    .rounded_full()
+                    .object_fit(gpui_kit::ObjectFit::Cover),
+            )
+        })
+}
+
+pub(crate) fn role_label(role: &str) -> Option<&'static str> {
+    match role {
+        "aeon" => Some("Owner"),
+        "admin" => Some("Admin"),
+        _ => None,
+    }
 }

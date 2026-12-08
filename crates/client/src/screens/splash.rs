@@ -6,16 +6,18 @@ use gpui_kit::component::{
     button::{Button, ButtonVariants},
 };
 use gpui_kit::{
-    Animation, AnimationExt, App, AppContext, Context, Entity, EventEmitter, FontWeight,
-    IntoElement, ParentElement, Render, SharedString, Styled, Window, div, ease_in_out, px,
+    Animation, AnimationExt, App, AppContext, ClickEvent, Context, Div, Entity, EventEmitter, FontWeight,
+    IntoElement, Rgba, ParentElement, Render, SharedString, Styled, Window, div, ease_in_out, px,
 };
 
-const APP_NAME: &str = "Scan & Fill";
+const APP_NAME: &str = "Scan&Fill";
 const TAGLINE: &str = "Scan the barcode. The form fills itself.";
 const STATUS: &str = "Getting your workspace ready…";
 const COMPANY: &str = "Aeon Logics";
 const VERSION: &str = concat!("v", env!("CARGO_PKG_VERSION"));
 const RESET_HINT: &str = "Reset starts fresh. Your old data is kept as a backup.";
+const SIGN_IN_HINT: &str = "Your browser opens to sign in. Internet is only needed this once.";
+const WAITING: &str = "Finish signing in in your browser…";
 
 const TITLE_SIZE: f32 = 56.0;
 const SLOT_H: f32 = 120.0;
@@ -25,22 +27,35 @@ const TRACK_W: f32 = 160.0;
 const BEAM_W: f32 = 48.0;
 const BEAM_MS: u64 = 1400;
 
+#[derive(Clone, Copy)]
 pub enum SplashEvent {
     Retry,
     Reset,
+    SignIn,
+    Cancel,
+}
+
+enum Mode {
+    Loading,
+    Failed {
+        error: SharedString,
+        detail: Option<SharedString>,
+    },
+    SignIn {
+        error: Option<SharedString>,
+    },
+    Waiting,
 }
 
 pub struct SplashScreen {
-    error: Option<SharedString>,
-    detail: Option<SharedString>,
+    mode: Mode,
 }
 impl EventEmitter<SplashEvent> for SplashScreen {}
 
 impl SplashScreen {
     pub fn new() -> Self {
         Self {
-            error: None,
-            detail: None,
+            mode: Mode::Loading,
         }
     }
 
@@ -48,54 +63,123 @@ impl SplashScreen {
         cx.new(|_| Self::new())
     }
 
-    pub fn set_error(&mut self, error: impl Into<SharedString>) {
-        self.error = Some(error.into());
+    pub fn fail(&mut self, error: impl Into<SharedString>, detail: impl Into<SharedString>) {
+        self.mode = Mode::Failed {
+            error: error.into(),
+            detail: Some(detail.into()),
+        };
     }
 
-    pub fn set_detail(&mut self, detail: impl Into<SharedString>) {
-        self.detail = Some(detail.into());
+    pub fn show_sign_in(&mut self, error: Option<SharedString>) {
+        self.mode = Mode::SignIn { error };
     }
+
+    pub fn show_waiting(&mut self) {
+        self.mode = Mode::Waiting;
+    }
+
+    fn emit(
+        event: SplashEvent,
+    ) -> impl Fn(&mut Self, &ClickEvent, &mut Window, &mut Context<Self>) + 'static {
+        move |this, _, _, cx_self| {
+            if matches!(event, SplashEvent::Retry | SplashEvent::Reset) {
+                this.mode = Mode::Loading;
+            }
+            cx_self.emit(event);
+            cx_self.notify();
+        }
+    }
+}
+
+fn beam(theme: &Theme) -> Div {
+    div()
+        .relative()
+        .w(px(TRACK_W))
+        .h(px(2.))
+        .rounded_full()
+        .overflow_hidden()
+        .bg(theme.border)
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .h_full()
+                .w(px(BEAM_W))
+                .rounded_full()
+                .bg(theme.accent)
+                .with_animation(
+                    "splash-beam",
+                    Animation::new(Duration::from_millis(BEAM_MS))
+                        .repeat()
+                        .with_easing(ease_in_out),
+                    |el, delta| el.left(px(-BEAM_W + delta * (TRACK_W + BEAM_W))),
+                ),
+        )
+}
+
+fn note(text: impl Into<SharedString>, color: Rgba) -> Div {
+    div()
+        .max_w(px(420.))
+        .text_center()
+        .text_size(px(13.))
+        .text_color(color)
+        .child(text.into())
 }
 
 impl Render for SplashScreen {
     fn render(&mut self, _window: &mut Window, cx_self: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx_self.global::<Theme>();
 
-        let retry_event = cx_self.listener(|this, _, _, cx_self| {
-            this.error = None;
-            this.detail = None;
-            cx_self.emit(SplashEvent::Retry);
-            cx_self.notify();
-        });
-        let reset_event = cx_self.listener(|this, _, _, cx_self| {
-            this.error = None;
-            this.detail = None;
-            cx_self.emit(SplashEvent::Reset);
-            cx_self.notify();
-        });
+        let column = || div().flex().flex_col().items_center().gap(px(16.));
 
-        let slot = match &self.error {
-            Some(error) => div()
-                .flex()
-                .flex_col()
-                .items_center()
-                .gap(px(16.))
+        let slot = match &self.mode {
+            Mode::Loading => column()
+                .child(beam(&theme))
+                .child(note(STATUS, theme.text_muted))
+                .into_any_element(),
+            Mode::Waiting => column()
+                .child(beam(&theme))
+                .child(note(WAITING, theme.text_muted))
+                .child(
+                    Button::new("splash-cancel")
+                        .label("Cancel")
+                        .ghost()
+                        .small()
+                        .on_click(cx_self.listener(Self::emit(SplashEvent::Cancel))),
+                )
+                .into_any_element(),
+            Mode::SignIn { error } => column()
+                .children(error.clone().map(|error| note(error, theme.error)))
+                .child(
+                    Button::new("splash-sign-in")
+                        .label("Sign in with Logics")
+                        .primary()
+                        .on_click(cx_self.listener(Self::emit(SplashEvent::SignIn))),
+                )
                 .child(
                     div()
-                        .max_w(px(420.))
+                        .text_size(px(12.))
+                        .text_color(theme.text_muted)
+                        .child(SIGN_IN_HINT),
+                )
+                .with_animation(
+                    "splash-sign-in-in",
+                    Animation::new(Duration::from_millis(300)).with_easing(ease_in_out),
+                    |el, delta| el.opacity(delta),
+                )
+                .into_any_element(),
+            Mode::Failed { error, detail } => column()
+                .child(
+                    div()
                         .flex()
                         .flex_col()
                         .items_center()
                         .gap(px(4.))
-                        .text_center()
-                        .child(
+                        .child(note(error.clone(), theme.error))
+                        .children(detail.clone().map(|detail| {
                             div()
-                                .text_size(px(13.))
-                                .text_color(theme.error)
-                                .child(error.clone()),
-                        )
-                        .children(self.detail.clone().map(|detail| {
-                            div()
+                                .max_w(px(420.))
+                                .text_center()
                                 .text_size(px(12.))
                                 .text_color(theme.text_muted)
                                 .child(detail)
@@ -110,14 +194,14 @@ impl Render for SplashScreen {
                                 .label("Try again")
                                 .outline()
                                 .small()
-                                .on_click(retry_event),
+                                .on_click(cx_self.listener(Self::emit(SplashEvent::Retry))),
                         )
                         .child(
                             Button::new("splash-reset")
                                 .label("Reset data")
                                 .ghost()
                                 .small()
-                                .on_click(reset_event),
+                                .on_click(cx_self.listener(Self::emit(SplashEvent::Reset))),
                         ),
                 )
                 .child(
@@ -130,43 +214,6 @@ impl Render for SplashScreen {
                     "splash-error",
                     Animation::new(Duration::from_millis(300)).with_easing(ease_in_out),
                     |el, delta| el.opacity(delta),
-                )
-                .into_any_element(),
-            None => div()
-                .flex()
-                .flex_col()
-                .items_center()
-                .gap(px(16.))
-                .child(
-                    div()
-                        .relative()
-                        .w(px(TRACK_W))
-                        .h(px(2.))
-                        .rounded_full()
-                        .overflow_hidden()
-                        .bg(theme.border)
-                        .child(
-                            div()
-                                .absolute()
-                                .top_0()
-                                .h_full()
-                                .w(px(BEAM_W))
-                                .rounded_full()
-                                .bg(theme.accent)
-                                .with_animation(
-                                    "splash-beam",
-                                    Animation::new(Duration::from_millis(BEAM_MS))
-                                        .repeat()
-                                        .with_easing(ease_in_out),
-                                    |el, delta| el.left(px(-BEAM_W + delta * (TRACK_W + BEAM_W))),
-                                ),
-                        ),
-                )
-                .child(
-                    div()
-                        .text_size(px(13.))
-                        .text_color(theme.text_muted)
-                        .child(STATUS),
                 )
                 .into_any_element(),
         };
