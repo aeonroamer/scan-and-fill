@@ -15,6 +15,10 @@
 
 </p>
 
+<p align="center">
+  <a href="https://aeonlogics.dev/apps/scan-fill"><b>Download Scan&amp;Fill for Windows →</b></a>
+</p>
+
 ---
 
 ## The problem
