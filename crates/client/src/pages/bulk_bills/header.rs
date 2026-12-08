@@ -1,6 +1,7 @@
 use gpui_kit::ClipboardItem;
 
 use super::*;
+use crate::assets::DOWNLOAD;
 
 impl BulkBillsPage {
     pub(super) fn session_header(&self, theme: &Theme, cx_self: &mut Context<Self>) -> Option<Div> {
@@ -43,6 +44,23 @@ impl BulkBillsPage {
                 cx_self
                     .listener(|this, _, window, cx_self| this.start_rename(false, window, cx_self)),
             );
+        let export_button = Button::new("bulk-export-session")
+            .label("Export")
+            .icon(Icon::empty().path(DOWNLOAD))
+            .ghost()
+            .small()
+            .tooltip("Save as a Scan&Fill file to back up or move to another PC")
+            .on_click(cx_self.listener(|this, _, _, cx_self| {
+                this.export_session(ExportKind::Scanfill, cx_self)
+            }));
+        let csv_button = Button::new("bulk-export-csv")
+            .label("CSV")
+            .ghost()
+            .small()
+            .tooltip("Save as a spreadsheet to view, print or share")
+            .on_click(cx_self.listener(|this, _, _, cx_self| {
+                this.export_session(ExportKind::Csv, cx_self)
+            }));
         let delete_button = Button::new("bulk-delete-session")
             .label("Delete session")
             .ghost()
@@ -156,6 +174,8 @@ impl BulkBillsPage {
                     .flex()
                     .items_center()
                     .gap(px(4.))
+                    .child(export_button)
+                    .child(csv_button)
                     .child(rename_button)
                     .when(self.deleting.is_none(), |el| el.child(delete_button)),
             );

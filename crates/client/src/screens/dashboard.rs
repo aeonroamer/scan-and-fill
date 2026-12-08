@@ -1,14 +1,17 @@
 use std::path::PathBuf;
+use std::time::Duration;
 
 use crate::pages::ui::{avatar, role_label};
-use crate::pages::{BulkBillsPage, SettingsPage, SingleBillPage};
-use crate::state::{Account, Route, RunState, Theme, alpha};
-use gpui_kit::component::{Icon, Sizable, scroll::ScrollableElement};
+use crate::pages::{BulkBillsPage, Feed, SettingsPage, SingleBillPage};
+use crate::state::{Account, PhoneLink, Route, RunState, Theme, alpha, take_opened};
+use gpui_kit::component::{Sizable, scroll::ScrollableElement};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
     App, AppContext, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement,
     ParentElement, Render, Stateful, StatefulInteractiveElement, Styled, Window, div, px,
 };
+
+const INBOX_EVERY: Duration = Duration::from_millis(800);
 
 const APP_NAME: &str = "Scan&Fill";
 const VERSION: &str = concat!("v", env!("CARGO_PKG_VERSION"));
@@ -16,13 +19,16 @@ const VERSION: &str = concat!("v", env!("CARGO_PKG_VERSION"));
 const SIDEBAR_W: f32 = 232.0;
 const HEADER_H: f32 = 56.0;
 const PAGE_MIN_H: f32 = 560.0;
+const CHROME_H: f32 = 34.0 + HEADER_H + 64.0;
 
-const BILL_ROUTES: [Route; 2] = [Route::SingleBill, Route::BulkBill];
+const BILL_ROUTES: [Route; 3] = [Route::SingleBill, Route::BulkBill, Route::PhoneScans];
 
 pub struct DashboardScreen {
     route: Route,
     single_bill: Entity<SingleBillPage>,
     bulk_bills: Entity<BulkBillsPage>,
+    phone_scans: Entity<BulkBillsPage>,
+    phone: Entity<PhoneLink>,
     settings: Entity<SettingsPage>,
 }
 
@@ -35,11 +41,29 @@ impl DashboardScreen {
             cx_self
                 .observe_global::<Account>(|_, cx_self| cx_self.notify())
                 .detach();
+            let phone = PhoneLink::get(cx_self);
+            cx_self
+                .observe(&phone, |_, _, cx_self| cx_self.notify())
+                .detach();
+            cx_self
+                .spawn(async move |this, cx| {
+                    loop {
+                        cx.background_executor().timer(INBOX_EVERY).await;
+                        let opened =
+                            this.update(cx, |this: &mut DashboardScreen, cx_self| this.open_files(cx_self));
+                        if opened.is_err() {
+                            break;
+                        }
+                    }
+                })
+                .detach();
             Self {
-            route: Route::SingleBill,
-            single_bill: SingleBillPage::build_view(cx_self),
-            bulk_bills: BulkBillsPage::build_view(window, cx_self),
-            settings: SettingsPage::build_view(window, cx_self),
+                route: Route::SingleBill,
+                single_bill: SingleBillPage::build_view(cx_self),
+                bulk_bills: BulkBillsPage::build_view(Feed::Scanner, window, cx_self),
+                phone_scans: BulkBillsPage::build_view(Feed::Phone, window, cx_self),
+                phone,
+                settings: SettingsPage::build_view(window, cx_self),
             }
         })
     }
@@ -47,6 +71,7 @@ impl DashboardScreen {
     fn nav_item(&self, route: Route, theme: &Theme, cx_self: &mut Context<Self>) -> Stateful<Div> {
         let active = self.route == route;
         let locked = !active && RunState::is_running(cx_self);
+        let live = route == Route::PhoneScans && self.phone.read(cx_self).is_connected();
 
         let (text, icon, bg) = if active {
             (theme.text_main, theme.accent, theme.bg_selected)
@@ -73,14 +98,12 @@ impl DashboardScreen {
             .when(!active && !locked, |el| {
                 el.hover(move |s| s.bg(hover_bg).text_color(hover_text))
             })
-            .child(Icon::new(route.icon()).small().text_color(icon))
-            .child(route.title())
-            .on_click(cx_self.listener(move |this, _, _, cx_self| {
-                if this.route != route && !RunState::is_running(cx_self) {
-                    this.route = route;
-                    cx_self.notify();
-                }
-            }))
+            .child(route.icon().small().text_color(icon))
+            .child(div().flex_1().child(route.title()))
+            .when(live, |el| {
+                el.child(div().size(px(7.)).rounded_full().bg(theme.success))
+            })
+            .on_click(cx_self.listener(move |this, _, _, cx_self| this.go(route, cx_self)))
     }
 }
 
@@ -155,17 +178,35 @@ impl DashboardScreen {
                             .child(email.unwrap_or("Logics Account").to_string()),
                     ),
             )
-            .on_click(cx_self.listener(|this, _, _, cx_self| {
-                if !RunState::is_running(cx_self) {
-                    this.route = Route::Settings;
-                    cx_self.notify();
-                }
-            }))
+            .on_click(cx_self.listener(|this, _, _, cx_self| this.go(Route::Settings, cx_self)))
+    }
+
+    fn open_files(&mut self, cx_self: &mut Context<Self>) {
+        if RunState::is_running(cx_self) || !self.bulk_bills.read(cx_self).is_loaded() {
+            return;
+        }
+        let paths = take_opened();
+        if paths.is_empty() {
+            return;
+        }
+        self.go(Route::BulkBill, cx_self);
+        self.bulk_bills
+            .update(cx_self, |page, cx_self| page.import_paths(paths, cx_self));
+    }
+
+    fn go(&mut self, route: Route, cx_self: &mut Context<Self>) {
+        if self.route == route || RunState::is_running(cx_self) {
+            return;
+        }
+        self.route = route;
+        self.phone
+            .update(cx_self, |phone, _| phone.set_active(route == Route::PhoneScans));
+        cx_self.notify();
     }
 }
 
 impl Render for DashboardScreen {
-    fn render(&mut self, _window: &mut Window, cx_self: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx_self: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx_self.global::<Theme>();
 
         let brand = div()
@@ -261,10 +302,12 @@ impl Render for DashboardScreen {
         let page = match self.route {
             Route::SingleBill => self.single_bill.clone().into_any_element(),
             Route::BulkBill => self.bulk_bills.clone().into_any_element(),
+            Route::PhoneScans => self.phone_scans.clone().into_any_element(),
             Route::Settings => self.settings.clone().into_any_element(),
         };
 
         let grows = self.route == Route::Settings;
+        let page_h = (window.viewport_size().height / px(1.) - CHROME_H).max(PAGE_MIN_H);
 
         let body = div()
             .flex_1()
@@ -281,7 +324,7 @@ impl Render for DashboardScreen {
                     .child(
                         div()
                             .when(grows, |el| el.flex_none())
-                            .when(!grows, |el| el.flex_1().min_h(px(PAGE_MIN_H)))
+                            .when(!grows, |el| el.flex_none().h(px(page_h)))
                             .flex()
                             .flex_col()
                             .child(page),

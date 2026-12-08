@@ -1,13 +1,17 @@
 mod editing;
 mod header;
 mod helpers;
+mod phone;
 mod session;
 mod sidebar;
 mod table;
+mod transfer;
 
 use helpers::*;
+pub use phone::Feed;
 use session::*;
 use table::*;
+use transfer::ExportKind;
 
 use chrono::{Local, TimeZone, Utc};
 use gpui_kit::component::{
@@ -28,8 +32,8 @@ use shared::{Bill, Software, SoftwareKind};
 use super::ui::{card, default_software, paying_row, pick_row, picker_card, rupees};
 use crate::database::{self, BulkSession};
 use crate::state::{
-    AppSettings, BillList, BillListEvent, Database, Entry, Io, Mode, Paying, PushOutcome, Runner,
-    RunnerEvent, Source, Theme,
+    AppSettings, BillList, BillListEvent, Database, Entry, Io, Mode, Paying, PhoneEvent, PhoneLink,
+    PushOutcome, Runner, RunnerEvent, Source, Theme,
 };
 
 const NOT_RECOGNIZED: &str =
@@ -44,7 +48,11 @@ const COL_INDEX: f32 = 44.0;
 const COL_BILL: f32 = 180.0;
 const COL_STATUS: f32 = 116.0;
 const SIDE_COMPACT_W: f32 = 248.0;
-const PAGE_MIN_W: f32 = 720.0;
+const PAGE_MIN_W: f32 = 640.0;
+const SHELL_W: f32 = 296.0;
+const SIDE_GAP: f32 = 24.0;
+const TABLE_MIN_H: f32 = 220.0;
+const NARROW_BELOW: f32 = 820.0;
 const COMPACT_BELOW: f32 = 1360.0;
 const STACK_BELOW: f32 = 1100.0;
 const STACKED_SIDE_H: f32 = 260.0;
@@ -53,6 +61,9 @@ const COL_ACTION: f32 = 32.0;
 const ROW_GROUP: &str = "bill-row";
 
 pub struct BulkBillsPage {
+    feed: Feed,
+    phone: Option<Entity<PhoneLink>>,
+    show_code: bool,
     input: Entity<InputState>,
     sessions: Vec<Session>,
     current: Option<usize>,
@@ -74,7 +85,8 @@ pub struct BulkBillsPage {
 }
 
 impl BulkBillsPage {
-    pub fn build_view(window: &mut Window, cx: &mut App) -> Entity<Self> {
+    pub fn build_view(feed: Feed, window: &mut Window, cx: &mut App) -> Entity<Self> {
+        let phone = feed.is_phone().then(|| PhoneLink::get(cx));
         cx.new(|cx_self| {
             let input = cx_self.new(|cx_self| {
                 InputState::new(window, cx_self)
@@ -116,7 +128,43 @@ impl BulkBillsPage {
                         cx_self.notify();
                     }
                 });
+            let mut subscriptions = vec![
+                subscription,
+                settings_changed,
+                cx_self.observe(&runner, |_: &mut Self, _, cx_self| cx_self.notify()),
+                cx_self.subscribe(&runner, |this: &mut Self, _, event: &RunnerEvent, cx_self| {
+                    match event {
+                        RunnerEvent::Failed(reason) => {
+                            this.run_error = Some(reason.clone().into());
+                            cx_self.notify();
+                        }
+                        RunnerEvent::Cleared if this.run_error.is_some() => {
+                            this.run_error = None;
+                            cx_self.notify();
+                        }
+                        _ => {}
+                    }
+                }),
+            ];
+            if let Some(phone) = &phone {
+                subscriptions.push(cx_self.observe(phone, |_: &mut Self, _, cx_self| cx_self.notify()));
+                subscriptions.push(cx_self.subscribe(
+                    phone,
+                    |this: &mut Self, _, event: &PhoneEvent, cx_self| match event {
+                        PhoneEvent::Scan { id, raw, typed: false } => {
+                            this.take_phone_scan(*id, raw, cx_self)
+                        }
+                        PhoneEvent::Scan { id, raw, typed: true } => {
+                            this.take_phone_reference(*id, raw, cx_self)
+                        }
+                        PhoneEvent::Delete { reference } => this.drop_phone_bill(reference, cx_self),
+                    },
+                ));
+            }
             let page = Self {
+                feed,
+                phone,
+                show_code: false,
                 input,
                 sessions: Vec::new(),
                 current: None,
@@ -134,24 +182,7 @@ impl BulkBillsPage {
                 batch: 1,
                 paying: None,
                 run_error: None,
-                _subscriptions: vec![
-                    subscription,
-                    settings_changed,
-                    cx_self.observe(&runner, |_: &mut Self, _, cx_self| cx_self.notify()),
-                    cx_self.subscribe(&runner, |this: &mut Self, _, event: &RunnerEvent, cx_self| {
-                        match event {
-                            RunnerEvent::Failed(reason) => {
-                                this.run_error = Some(reason.clone().into());
-                                cx_self.notify();
-                            }
-                            RunnerEvent::Cleared if this.run_error.is_some() => {
-                                this.run_error = None;
-                                cx_self.notify();
-                            }
-                            _ => {}
-                        }
-                    }),
-                ],
+                _subscriptions: subscriptions,
             };
             page.load(cx_self);
             page
@@ -174,6 +205,7 @@ impl BulkBillsPage {
             &bills,
             move |this: &mut Self, _, _: &BillListEvent, cx_self| {
                 this.save_session(&saved_key, cx_self);
+                this.tell_paid(cx_self);
                 cx_self.notify();
             },
         );
@@ -200,7 +232,8 @@ impl BulkBillsPage {
 
     fn load(&self, cx_self: &mut Context<Self>) {
         let db = Database::get(cx_self);
-        let job = Io::spawn(cx_self, async move { database::list_sessions(&db).await });
+        let phone = self.feed.is_phone();
+        let job = Io::spawn(cx_self, async move { database::list_sessions(&db, phone).await });
 
         cx_self
             .spawn(async move |this, cx| {
@@ -231,7 +264,7 @@ impl BulkBillsPage {
                         this.sessions.push(session);
                     }
 
-                    if this.sessions.is_empty() {
+                    if this.sessions.is_empty() && !this.feed.is_phone() {
                         if let Some(entries) = sample_entries() {
                             let session =
                                 this.fresh_session(Some("Sample session".into()), entries, cx_self);
@@ -257,9 +290,10 @@ impl BulkBillsPage {
         session.updated_at = Utc::now().timestamp_millis();
         let record = session.to_record(cx_self);
         let db = Database::get(cx_self);
+        let phone = self.feed.is_phone();
 
         Io::spawn(cx_self, async move {
-            if let Err(e) = database::save_session(&db, record).await {
+            if let Err(e) = database::save_session(&db, record, phone).await {
                 tracing::error!("saving bulk session failed: {e}");
             }
         });
@@ -332,6 +366,11 @@ impl BulkBillsPage {
     }
 
     fn push(&mut self, entry: Entry, window: &mut Window, cx_self: &mut Context<Self>) {
+        self.insert(entry, cx_self);
+        self.clear_input(window, cx_self);
+    }
+
+    fn insert(&mut self, entry: Entry, cx_self: &mut Context<Self>) -> PushOutcome {
         let bills = self.ensure_session(cx_self);
         let reference = entry.reference.clone();
         let outcome = bills.update(cx_self, |bills, cx_self| bills.push(entry, cx_self));
@@ -352,8 +391,8 @@ impl BulkBillsPage {
                 self.error = None;
             }
         }
-        self.clear_input(window, cx_self);
         cx_self.notify();
+        outcome
     }
 
     fn scan(&mut self, window: &mut Window, cx_self: &mut Context<Self>) {
@@ -489,6 +528,9 @@ impl Render for BulkBillsPage {
         let width = window.viewport_size().width;
         let compact = width < px(COMPACT_BELOW);
         let stacked = width < px(STACK_BELOW);
+        let side_w = if compact { SIDE_COMPACT_W } else { SIDE_W };
+        let main_w = width / px(1.) - SHELL_W - if stacked { 0.0 } else { side_w + SIDE_GAP };
+        let narrow = main_w < NARROW_BELOW;
         let focused = self
             .input
             .read(cx_self)
@@ -528,10 +570,16 @@ impl Render for BulkBillsPage {
             );
 
         let entry_box = div()
+            .flex_none()
             .flex()
             .flex_col()
             .gap(px(8.))
-            .child(composer)
+            .map(|el| match self.phone.clone() {
+                Some(phone) => el
+                    .child(self.phone_bar(&phone, narrow, &theme, &mono, cx_self))
+                    .children(self.pairing_card(&phone, narrow, &theme, &mono, cx_self)),
+                None => el.child(composer),
+            })
             .when_some(self.error.clone(), |el, error| {
                 el.child(
                     div()
@@ -585,7 +633,11 @@ impl Render for BulkBillsPage {
                         div()
                             .text_size(px(13.))
                             .text_color(theme.text_muted)
-                            .child("Scan a bill or add a reference number to start the list."),
+                            .child(if self.feed.is_phone() {
+                                "Scan bills with Remote Scan&Fill to start the list."
+                            } else {
+                                "Scan a bill or add a reference number to start the list."
+                            }),
                     )
             } else {
                 let header = div()
@@ -657,7 +709,7 @@ impl Render for BulkBillsPage {
 
                 card(&theme)
                     .flex_1()
-                    .min_h_0()
+                    .min_h(px(TABLE_MIN_H))
                     .overflow_hidden()
                     .flex()
                     .flex_col()
@@ -683,7 +735,7 @@ impl Render for BulkBillsPage {
             .flex()
             .flex_col()
             .gap(px(20.))
-            .children(header)
+            .children(header.map(|header| header.flex_none()))
             .child(entry_box)
             .child(table);
 
@@ -710,7 +762,7 @@ impl Render for BulkBillsPage {
         }
 
         let side = div()
-            .w(px(if compact { SIDE_COMPACT_W } else { SIDE_W }))
+            .w(px(side_w))
             .flex_none()
             .h_full()
             .flex()
@@ -723,7 +775,7 @@ impl Render for BulkBillsPage {
             .size_full()
             .min_w(px(PAGE_MIN_W))
             .flex()
-            .gap(px(24.))
+            .gap(px(SIDE_GAP))
             .child(main)
             .child(side)
     }

@@ -126,18 +126,6 @@ impl Runner {
         self.focused
     }
 
-    pub fn software(&self) -> Option<&Software> {
-        self.software.as_ref()
-    }
-
-    pub fn contact(&self) -> Option<&SharedString> {
-        self.contact.as_ref()
-    }
-
-    pub fn bills(&self) -> Option<&WeakEntity<BillList>> {
-        self.bills.as_ref()
-    }
-
     pub fn start(
         &mut self,
         mode: Mode,

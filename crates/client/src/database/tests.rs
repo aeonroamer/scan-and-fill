@@ -45,7 +45,7 @@ fn fresh_database_gives_default_settings() {
     let settings = block(load_settings(&db)).unwrap();
     assert!(settings.contact.is_none());
     assert_eq!(settings.contact(), DEFAULT_CONTACT);
-    assert!(block(list_sessions(&db)).unwrap().is_empty());
+    assert!(block(list_sessions(&db, false)).unwrap().is_empty());
 }
 
 #[test]
@@ -71,18 +71,18 @@ fn settings_round_trip() {
 #[test]
 fn sessions_list_newest_first_and_delete() {
     let db = temp_db("sessions");
-    block(save_session(&db, session("old", 10))).unwrap();
-    block(save_session(&db, session("new", 20))).unwrap();
+    block(save_session(&db, session("old", 10), false)).unwrap();
+    block(save_session(&db, session("new", 20), false)).unwrap();
 
-    let keys: Vec<_> = block(list_sessions(&db))
+    let keys: Vec<_> = block(list_sessions(&db, false))
         .unwrap()
         .into_iter()
         .map(|session| session.key)
         .collect();
     assert_eq!(keys, ["new", "old"]);
 
-    block(delete_session(&db, "old".into())).unwrap();
-    let sessions = block(list_sessions(&db)).unwrap();
+    block(delete_session(&db, "old".into(), false)).unwrap();
+    let sessions = block(list_sessions(&db, false)).unwrap();
     assert_eq!(sessions.len(), 1);
     assert_eq!(sessions[0].key, "new");
     assert_eq!(sessions[0].bills[0].company.as_deref(), Some("MEPCO"));
@@ -91,13 +91,13 @@ fn sessions_list_newest_first_and_delete() {
 #[test]
 fn saving_the_same_key_overwrites() {
     let db = temp_db("overwrite");
-    block(save_session(&db, session("a", 1))).unwrap();
+    block(save_session(&db, session("a", 1), false)).unwrap();
 
     let mut renamed = session("a", 2);
     renamed.name = "Renamed".into();
-    block(save_session(&db, renamed)).unwrap();
+    block(save_session(&db, renamed, false)).unwrap();
 
-    let sessions = block(list_sessions(&db)).unwrap();
+    let sessions = block(list_sessions(&db, false)).unwrap();
     assert_eq!(sessions.len(), 1);
     assert_eq!(sessions[0].name, "Renamed");
 }

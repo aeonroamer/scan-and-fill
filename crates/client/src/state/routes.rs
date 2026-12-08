@@ -1,5 +1,9 @@
 use crate::screens::{DashboardScreen, SplashScreen};
-use gpui_kit::{AnyElement, Entity, IntoElement, component::IconName};
+use crate::assets::SMARTPHONE;
+use gpui_kit::{
+    AnyElement, Entity, IntoElement,
+    component::{Icon, IconName},
+};
 
 #[derive(Debug, Clone)]
 pub enum Screen {
@@ -20,6 +24,7 @@ impl Screen {
 pub enum Route {
     SingleBill,
     BulkBill,
+    PhoneScans,
     Settings,
 }
 
@@ -28,6 +33,7 @@ impl Route {
         match self {
             Self::SingleBill => "nav-single-bill",
             Self::BulkBill => "nav-bulk-bills",
+            Self::PhoneScans => "nav-phone-scans",
             Self::Settings => "nav-settings",
         }
     }
@@ -36,23 +42,17 @@ impl Route {
         match self {
             Self::SingleBill => "Single bill",
             Self::BulkBill => "Bulk bills",
+            Self::PhoneScans => "Phone scans",
             Self::Settings => "Settings",
         }
     }
 
-    pub fn description(self) -> &'static str {
+    pub fn icon(self) -> Icon {
         match self {
-            Self::SingleBill => "Scan one barcode and the bill form fills itself.",
-            Self::BulkBill => "Scan a stack of bills and review them together.",
-            Self::Settings => "Your account, devices and preferences.",
-        }
-    }
-
-    pub fn icon(self) -> IconName {
-        match self {
-            Self::SingleBill => IconName::FileText,
-            Self::BulkBill => IconName::Copy,
-            Self::Settings => IconName::Settings,
+            Self::SingleBill => Icon::new(IconName::FileText),
+            Self::BulkBill => Icon::new(IconName::Copy),
+            Self::PhoneScans => Icon::empty().path(SMARTPHONE),
+            Self::Settings => Icon::new(IconName::Settings),
         }
     }
 }

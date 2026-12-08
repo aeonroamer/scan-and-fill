@@ -127,7 +127,9 @@ impl BillFormat {
         let dates = self
             .late
             .iter()
-            .map(|rule| NaiveDate::parse_from_str(raw.get(rule.after.clone())?, &self.date_format).ok())
+            .map(|rule| {
+                NaiveDate::parse_from_str(raw.get(rule.after.clone())?, &self.date_format).ok()
+            })
             .collect::<Option<Vec<_>>>()?;
 
         let late = self
@@ -178,7 +180,9 @@ mod tests {
 
     #[test]
     fn on_time_uses_the_normal_amount() {
-        let bill = BillFormat::electricity().parse(&sample(), date(2026, 12, 1)).unwrap();
+        let bill = BillFormat::electricity()
+            .parse(&sample(), date(2026, 12, 1))
+            .unwrap();
         assert_eq!(bill.reference, "04127781229011");
         assert_eq!(bill.amount, 3920);
         assert!(!bill.late_fee);
@@ -186,34 +190,48 @@ mod tests {
 
     #[test]
     fn on_the_due_date_is_still_on_time() {
-        let bill = BillFormat::electricity().parse(&sample(), date(2026, 12, 10)).unwrap();
+        let bill = BillFormat::electricity()
+            .parse(&sample(), date(2026, 12, 10))
+            .unwrap();
         assert_eq!(bill.amount, 3920);
         assert!(!bill.late_fee);
     }
 
     #[test]
     fn after_the_due_date_uses_the_first_late_amount() {
-        let bill = BillFormat::electricity().parse(&sample(), date(2026, 12, 15)).unwrap();
+        let bill = BillFormat::electricity()
+            .parse(&sample(), date(2026, 12, 15))
+            .unwrap();
         assert_eq!(bill.amount, 4120);
         assert!(bill.late_fee);
     }
 
     #[test]
     fn after_the_last_date_uses_the_final_amount() {
-        let bill = BillFormat::electricity().parse(&sample(), date(2026, 12, 25)).unwrap();
+        let bill = BillFormat::electricity()
+            .parse(&sample(), date(2026, 12, 25))
+            .unwrap();
         assert_eq!(bill.amount, 4320);
         assert!(bill.late_fee);
     }
 
     #[test]
     fn wrong_length_is_rejected() {
-        assert!(BillFormat::electricity().parse("12345", date(2026, 12, 1)).is_none());
+        assert!(
+            BillFormat::electricity()
+                .parse("12345", date(2026, 12, 1))
+                .is_none()
+        );
     }
 
     #[test]
     fn broken_date_is_rejected() {
         let code = barcode("991399", "201226", "00003920", "00004120", "00004320");
-        assert!(BillFormat::electricity().parse(&code, date(2026, 12, 1)).is_none());
+        assert!(
+            BillFormat::electricity()
+                .parse(&code, date(2026, 12, 1))
+                .is_none()
+        );
     }
 
     #[test]

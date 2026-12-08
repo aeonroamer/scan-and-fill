@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod account;
+mod assets;
 mod database;
 mod logging;
 mod pages;
@@ -9,13 +10,18 @@ mod screens;
 mod state;
 
 use crate::state::{Io, Runner, Theme};
-use gpui_kit::{AppContext, assets::Assets, base::Root};
+use assets::AppAssets;
+use gpui_kit::{AppContext, base::Root};
 use scan_fill::ScanFill;
 
 const INSTANCE_LOCK: &str = "Local\\AeonLogics.ScanFill";
 const WINDOW_TITLE: &str = "Scan&Fill";
 
 fn main() {
+    let files = state::launch_files();
+    if !files.is_empty() {
+        state::hand_over(&files);
+    }
     let Some(_instance) = win_ops::SingleInstance::acquire(INSTANCE_LOCK) else {
         win_ops::focus_window(WINDOW_TITLE);
         return;
@@ -24,7 +30,7 @@ fn main() {
     logging::install_panic_hook();
     tracing::info!("starting Scan&Fill {}", env!("CARGO_PKG_VERSION"));
 
-    gpui_kit::application().with_assets(Assets).run(|cx| {
+    gpui_kit::application().with_assets(AppAssets).run(|cx| {
         gpui_kit::init(cx);
         Theme::provide(cx);
         Io::provide(cx);
@@ -37,5 +43,6 @@ fn main() {
             cx.new(|cx| Root::new(app, window, cx))
         })
         .expect("failed to open window");
+        cx.on_window_closed(|cx, _| cx.quit()).detach();
     })
 }

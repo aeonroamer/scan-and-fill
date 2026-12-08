@@ -6,7 +6,8 @@
     <?define PlatformProgramFilesFolder = "ProgramFilesFolder" ?>
 <?endif ?>
 
-<Wix xmlns='http://schemas.microsoft.com/wix/2006/wi'>
+<Wix xmlns='http://schemas.microsoft.com/wix/2006/wi'
+     xmlns:fire='http://schemas.microsoft.com/wix/FirewallExtension'>
 
     <Product
         Id='*'
@@ -46,7 +47,14 @@
                                 Name='scanfill.exe'
                                 DiskId='1'
                                 Source='$(var.CargoTargetBinDir)\scanfill.exe'
-                                KeyPath='yes'/>
+                                KeyPath='yes'>
+                                <fire:FirewallException
+                                    Id='PhoneLink'
+                                    Name='Scan&amp;Fill phone link'
+                                    Scope='localSubnet'
+                                    Profile='all'
+                                    IgnoreFailure='yes'/>
+                            </File>
                         </Component>
                     </Directory>
                 </Directory>
@@ -54,6 +62,22 @@
             <Directory Id='ProgramMenuFolder'/>
             <Directory Id='DesktopFolder'/>
         </Directory>
+
+        <Component Id='FileType' Directory='APPLICATIONFOLDER' Guid='*'>
+            <File
+                Id='FileIcon'
+                Name='scanfill-file.ico'
+                DiskId='1'
+                Source='$(sys.SOURCEFILEDIR)..\assets\file.ico'
+                KeyPath='yes'/>
+            <RegistryValue Root='HKLM' Key='Software\Classes\.scanfill' Type='string' Value='AeonLogics.ScanFill.Session'/>
+            <RegistryValue Root='HKLM' Key='Software\Classes\.scanfill' Name='Content Type' Type='string' Value='application/x-scanfill'/>
+            <RegistryValue Root='HKLM' Key='Software\Classes\.scanfill\OpenWithProgids' Name='AeonLogics.ScanFill.Session' Type='string' Value=''/>
+            <RegistryValue Root='HKLM' Key='Software\Classes\AeonLogics.ScanFill.Session' Type='string' Value='Scan&amp;Fill session'/>
+            <RegistryValue Root='HKLM' Key='Software\Classes\AeonLogics.ScanFill.Session' Name='FriendlyTypeName' Type='string' Value='Scan&amp;Fill session'/>
+            <RegistryValue Root='HKLM' Key='Software\Classes\AeonLogics.ScanFill.Session\DefaultIcon' Type='string' Value='[APPLICATIONFOLDER]scanfill-file.ico'/>
+            <RegistryValue Root='HKLM' Key='Software\Classes\AeonLogics.ScanFill.Session\shell\open\command' Type='string' Value='"[APPLICATIONFOLDER]scanfill.exe" "%1"'/>
+        </Component>
 
         <Component Id='Shortcuts' Directory='APPLICATIONFOLDER' Guid='*'>
             <Shortcut
@@ -88,6 +112,7 @@
             Absent='disallow'>
             <ComponentRef Id='binary0'/>
             <ComponentRef Id='Shortcuts'/>
+            <ComponentRef Id='FileType'/>
         </Feature>
 
         <SetProperty Id='ARPINSTALLLOCATION' Value='[APPLICATIONFOLDER]' After='CostFinalize'/>

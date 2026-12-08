@@ -1,7 +1,7 @@
 use gpui_kit::{
-    App, Background, Global, Rgba, Window, WindowAppearance,
+    App, Global, Rgba, Window, WindowAppearance,
     component::{Theme as KitTheme, ThemeMode},
-    linear_color_stop, linear_gradient, px, rgba,
+    px, rgba,
 };
 
 pub const fn hex(rgb: u32) -> Rgba {
@@ -31,8 +31,6 @@ pub struct Theme {
     pub bg_hover: Rgba,
     pub bg_active: Rgba,
     pub bg_selected: Rgba,
-    pub bg_disabled: Rgba,
-    pub bg_scrim: Rgba, // dim layer behind modals
 
     // Borders
     pub border: Rgba,
@@ -63,40 +61,13 @@ pub struct Theme {
     pub error: Rgba,
     pub error_subtle: Rgba,
     pub info: Rgba,
-    pub info_subtle: Rgba,
-
-    // Gradient (light mode uses a darker pair)
-    pub grad_start: Rgba,
-    pub grad_end: Rgba,
-    pub text_on_gradient: Rgba,
 
     // Effects
-    pub shadow: Rgba,
     pub scrollbar_thumb: Rgba,
     pub scrollbar_thumb_hover: Rgba,
-
-    // Spectrum
-    pub cyan: Rgba,
-    pub green: Rgba,
-    pub orange: Rgba,
-    pub purple: Rgba,
-    pub red: Rgba,
-    pub blue: Rgba,
 }
 
 impl Global for Theme {}
-
-/// `cx.app_theme()` from anywhere you have an `App` / `Context<T>`.
-/// (Named so it won't clash with gpui-component's own `ActiveTheme::theme()`.)
-pub trait AppThemeExt {
-    fn app_theme(&self) -> &Theme;
-}
-
-impl AppThemeExt for App {
-    fn app_theme(&self) -> &Theme {
-        self.global::<Theme>()
-    }
-}
 
 impl Theme {
     /// Call once at startup, after `gpui_kit::init` and before opening windows.
@@ -206,15 +177,6 @@ impl Theme {
         }
     }
 
-    /// 135deg, like the web's `linear-gradient(135deg, start, end)`
-    pub fn gradient(&self) -> Background {
-        linear_gradient(
-            135.,
-            linear_color_stop(self.grad_start, 0.),
-            linear_color_stop(self.grad_end, 1.),
-        )
-    }
-
     pub fn dark() -> Self {
         let accent = hex(0xa78bfa);
         let success = hex(0x6fcf8f);
@@ -222,7 +184,6 @@ impl Theme {
         let error = hex(0xf08a80);
         let info = hex(0x7cb7ff);
         let white = hex(0xffffff);
-        let black = hex(0x000000);
 
         Self {
             is_dark: true,
@@ -235,8 +196,6 @@ impl Theme {
             bg_hover: hex(0x2c2935),
             bg_active: hex(0x34313e),
             bg_selected: alpha(accent, 0.16),
-            bg_disabled: alpha(white, 0.03),
-            bg_scrim: alpha(black, 0.60),
 
             border: hex(0x302d3a),
             border_subtle: hex(0x2a2733),
@@ -263,22 +222,9 @@ impl Theme {
             error,
             error_subtle: alpha(error, 0.12),
             info,
-            info_subtle: alpha(info, 0.12),
 
-            grad_start: hex(0xb9a2fc),
-            grad_end: hex(0x7c4dd6),
-            text_on_gradient: hex(0x1a1033),
-
-            shadow: alpha(black, 0.45),
             scrollbar_thumb: alpha(white, 0.10),
             scrollbar_thumb_hover: alpha(white, 0.20),
-
-            cyan: hex(0x67e8f9),
-            green: success,
-            orange: hex(0xff9e64),
-            purple: accent,
-            red: error,
-            blue: info,
         }
     }
 
@@ -301,8 +247,6 @@ impl Theme {
             bg_hover: hex(0xf2f0f7),
             bg_active: hex(0xe9e6f1),
             bg_selected: alpha(accent, 0.10),
-            bg_disabled: alpha(black, 0.03),
-            bg_scrim: alpha(black, 0.30),
 
             border: hex(0xe6e3ee),
             border_subtle: hex(0xefedf4),
@@ -329,22 +273,9 @@ impl Theme {
             error,
             error_subtle: alpha(error, 0.08),
             info,
-            info_subtle: alpha(info, 0.08),
 
-            grad_start: hex(0x7c4dd6),
-            grad_end: accent,
-            text_on_gradient: hex(0xffffff),
-
-            shadow: alpha(black, 0.08),
             scrollbar_thumb: alpha(black, 0.14),
             scrollbar_thumb_hover: alpha(black, 0.26),
-
-            cyan: hex(0x0e7490),
-            green: success,
-            orange: hex(0xc2410c),
-            purple: accent,
-            red: error,
-            blue: info,
         }
     }
 }

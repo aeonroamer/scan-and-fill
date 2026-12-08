@@ -15,6 +15,7 @@ pub struct Settings {
     pub step_delay_ms: Option<u32>,
     pub sound: Option<bool>,
     pub trigger: Option<String>,
+    pub phone_key: Option<String>,
 }
 
 pub const DEFAULT_CONTACT: &str = "03000000000";

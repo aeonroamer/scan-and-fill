@@ -102,6 +102,7 @@ pub enum BillListEvent {
     Changed,
 }
 
+#[derive(Clone, Copy, Debug)]
 pub enum PushOutcome {
     Added,
     Duplicate(usize),

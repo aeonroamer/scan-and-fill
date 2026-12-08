@@ -1,4 +1,5 @@
 use super::*;
+use crate::assets::UPLOAD;
 
 impl BulkBillsPage {
     pub(super) fn session_row(
@@ -63,6 +64,7 @@ impl BulkBillsPage {
 
     pub(super) fn sessions_panel(&self, theme: &Theme, cx_self: &mut Context<Self>) -> Div {
         let new = cx_self.listener(|this, _, _, cx_self| this.new_session(cx_self));
+        let import = cx_self.listener(|this, _, _, cx_self| this.import_sessions(cx_self));
 
         let rows: Vec<_> = self
             .sessions
@@ -104,12 +106,27 @@ impl BulkBillsPage {
                             .child("Sessions"),
                     )
                     .child(
-                        Button::new("bulk-new-session")
-                            .label("New")
-                            .icon(IconName::Plus)
-                            .outline()
-                            .xsmall()
-                            .on_click(new),
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .child(
+                                Button::new("bulk-import-sessions")
+                                    .label("Import")
+                                    .icon(Icon::empty().path(UPLOAD))
+                                    .ghost()
+                                    .xsmall()
+                                    .tooltip("Import a Scan&Fill file, a CSV or a list of reference numbers")
+                                    .on_click(import),
+                            )
+                            .child(
+                                Button::new("bulk-new-session")
+                                    .label("New")
+                                    .icon(IconName::Plus)
+                                    .outline()
+                                    .xsmall()
+                                    .on_click(new),
+                            ),
                     ),
             )
             .child(

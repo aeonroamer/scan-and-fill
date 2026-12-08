@@ -51,8 +51,9 @@ impl BulkBillsPage {
         };
         let session = self.sessions.remove(index);
         let db = Database::get(cx_self);
+        let phone = self.feed.is_phone();
         Io::spawn(cx_self, async move {
-            if let Err(e) = database::delete_session(&db, session.key).await {
+            if let Err(e) = database::delete_session(&db, session.key, phone).await {
                 tracing::error!("deleting bulk session failed: {e}");
             }
         });
